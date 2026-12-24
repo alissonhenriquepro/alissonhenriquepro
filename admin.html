@@ -328,17 +328,23 @@ input,select,textarea,button{font-family:'Inter',sans-serif}
 
 <script>
 /* ─── AUTH ─── */
-function login(){
-  const u=V('lu').toLowerCase(),p=V('lp');
-  const ok={alisson:'alissonpro2025',admin:'admin@al2025'};
-  if(ok[u]===p){
+let token='';
+async function api(path,opts={}){
+  const r=await fetch(path,{...opts,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Erro '+r.status);
+  return d;
+}
+async function login(){
+  try{
+    token=(await api('/api/login',{method:'POST',body:JSON.stringify({user:V('lu'),password:V('lp')})})).token;
+    el('lp').value='';
     document.getElementById('login-screen').style.display='none';
     document.getElementById('app').style.display='flex';
     init();
-  }else{show('lerr');setTimeout(()=>hide('lerr'),2800);}
+  }catch(e){el('lerr').textContent=e.message;show('lerr');setTimeout(()=>hide('lerr'),2800);}
 }
 function logout(){if(confirm('Sair?'))location.reload();}
-V('lp').onkeydown=e=>{if(e.key==='Enter')login()};
 
 /* ─── NAV ─── */
 const TITLES={dash:'📊 Dashboard',leads:'👥 Gestão de Leads',prop:'📄 Proposta IA',cont:'✍️ Criador de Conteúdo',ebook:'📚 Gerador de eBook',strat:'🎯 Gerador de Estratégia',rel:'📈 Relatórios'};
@@ -359,9 +365,12 @@ let leads=[],fil=[],selLead=null;
 const SL={novo:'bn',contato:'bc',proposta:'bp',fechado:'bf',arquivado:'ba'};
 const SN={novo:'Novo',contato:'Contato',proposta:'Proposta',fechado:'Fechado',arquivado:'Arq.'};
 
-function loadLeads(){
-  try{leads=JSON.parse(localStorage.getItem('al_leads')||'[]');}catch{leads=[];}
+async function loadLeads(){
+  try{leads=(await api('/api/leads')).leads;}catch(e){ntf(e.message,'err');return;}
   if(!leads.length)leads=demoLeads();
+  showLeads();
+}
+function showLeads(){
   fil=[...leads];
   updateStats();renderLeads();renderRecent();buildBudget('dash-budget',leads);
   document.getElementById('bdg').textContent=leads.filter(l=>l.status==='novo').length;
@@ -384,9 +393,9 @@ function renderLeads(){
   if(!fil.length){tb.innerHTML=`<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--gr)">Nenhum lead.</td></tr>`;return;}
   tb.innerHTML=fil.map(l=>`
   <tr onclick="toggleD('${l.id}')" style="cursor:pointer">
-    <td><b style="font-size:13px">${l.p2?.nome||'—'}</b><br><span style="font-size:11px;color:var(--gr)">${l.p2?.negocio||'—'}</span></td>
-    <td style="max-width:160px;color:var(--gr);font-size:12px">${(l.p1?.desafio||'—').slice(0,42)}…</td>
-    <td><span class="btag">${l.p1?.investimento||'—'}</span></td>
+    <td><b style="font-size:13px">${esc(l.p2?.nome||'—')}</b><br><span style="font-size:11px;color:var(--gr)">${esc(l.p2?.negocio||'—')}</span></td>
+    <td style="max-width:160px;color:var(--gr);font-size:12px">${esc((l.p1?.desafio||'—').slice(0,42))}…</td>
+    <td><span class="btag">${esc(l.p1?.investimento||'—')}</span></td>
     <td style="font-size:11.5px">${urgIcon(l.p1?.urgencia)}</td>
     <td style="font-size:11px;color:var(--gr)">${fmt(l.date)}</td>
     <td><span class="badge ${SL[l.status]||'bn'}">${SN[l.status]||l.status}</span></td>
@@ -410,24 +419,28 @@ function urgIcon(u){if(!u)return'—';if(u.includes('Urgente'))return'⚡ Urgent
 function detailHTML(l){
   const p=l.p2||{};
   const items=[['WhatsApp',p.tel],['E-mail',p.email],['Instagram',p.instagram],['Facebook',p.facebook],['Site',p.site||'—'],['Cidade',p.cidade],['Nicho',p.nicho],['WA Business',p.wa_business],['Google Negócio',p.google_negocio],['FB Configurado',p.fb_configurado],['Conta Ads',p.conta_anuncios],['Pixel Meta',p.pixel],['Campanhas',p.campanhas],['Orçamento/dia',p.orcamento_dia],['Objetivo Ads',p.objetivo_ads],['Msgs/dia',p.msgs_dia],['Automação',p.ferr_auto||'—'],['Atende 24h',p.atende_24h],['Avaliações',p.qtd_aval],['Nota Google',p.nota],['Tem logo',p.logo],['Manual marca',p.miv],['CRM atual',p.crm_tool||'—'],['Clientes ativos',p.clientes],['Faturamento',p.faturamento],['Equipe',p.equipe],['Meta 3m',p.meta],['Já tentou',p.tentou||'—']];
-  return `<div class="dg">${items.map(([k,v])=>`<div class="di"><div class="di-l">${k}</div><div class="di-v">${v||'—'}</div></div>`).join('')}</div>
+  return `<div class="dg">${items.map(([k,v])=>`<div class="di"><div class="di-l">${k}</div><div class="di-v">${esc(v||'—')}</div></div>`).join('')}</div>
   <div class="act">
     <button class="btn btn-g btn-sm" onclick="quickProp('${l.id}')">📄 Proposta IA</button>
     <a class="btn btn-o btn-sm" href="https://wa.me/55${(p.tel||'').replace(/\D/g,'')}" target="_blank">💬 WhatsApp</a>
-    ${p.email?`<a class="btn btn-o btn-sm" href="mailto:${p.email}" target="_blank">✉️ E-mail</a>`:''}
+    ${p.email?`<a class="btn btn-o btn-sm" href="mailto:${esc(p.email)}" target="_blank">✉️ E-mail</a>`:''}
     <button class="btn btn-r btn-sm" onclick="setStatus('${l.id}','arquivado')">Arquivar</button>
   </div>`;
 }
 function toggleD(id){const r=el('dr-'+id);r.classList.toggle('open');}
-function setStatus(id,s){if(!s)return;const l=leads.find(x=>x.id===id);if(l){l.status=s;saveLeads();loadLeads();ntf('Status: '+SN[s]);}}
-function saveLeads(){localStorage.setItem('al_leads',JSON.stringify(leads));}
+async function setStatus(id,s){
+  const l=leads.find(x=>x.id===id);if(!s||!l)return;
+  try{if(!id.startsWith('demo'))await api('/api/leads',{method:'PATCH',body:JSON.stringify({id,status:s})});}
+  catch(e){ntf(e.message,'err');return;}
+  l.status=s;showLeads();ntf('Status: '+SN[s]);
+}
 function fmt(d){const x=new Date(d);return`${x.getDate().toString().padStart(2,'0')}/${(x.getMonth()+1).toString().padStart(2,'0')} ${x.getHours().toString().padStart(2,'0')}:${x.getMinutes().toString().padStart(2,'0')}`;}
 function renderRecent(){
   const ml=el('recent-ml');
   if(!leads.length){ml.innerHTML='<div style="font-size:13px;color:var(--gr)">Sem leads ainda.</div>';return;}
   ml.innerHTML=leads.slice(0,5).map(l=>`<div class="mi" onclick="go(document.querySelector('[data-s=leads]'))">
-    <div class="mi-av">${(l.p2?.nome||'?')[0]}</div>
-    <div><div class="mi-n">${l.p2?.nome||'—'}</div><div class="mi-b">${l.p2?.negocio||'—'}</div></div>
+    <div class="mi-av">${esc((l.p2?.nome||'?')[0])}</div>
+    <div><div class="mi-n">${esc(l.p2?.nome||'—')}</div><div class="mi-b">${esc(l.p2?.negocio||'—')}</div></div>
     <div class="mi-t">${fmt(l.date)}</div>
     <span class="badge ${SL[l.status]||'bn'}" style="font-size:8px;margin-left:.25rem">${SN[l.status]||'Novo'}</span>
   </div>`).join('');
@@ -458,7 +471,7 @@ function populatePropList(){
   const c=el('pl-items');
   const active=leads.filter(l=>l.status!=='arquivado');
   if(!active.length){c.innerHTML='<div style="font-size:12px;color:var(--gr)">Sem leads.</div>';return;}
-  c.innerHTML=active.map(l=>`<div class="pli" id="pli-${l.id}" onclick="selLd('${l.id}')"><div class="pli-n">${l.p2?.nome||'—'}</div><div class="pli-b">${l.p2?.negocio||'—'} <span class="badge ${SL[l.status]||'bn'}" style="font-size:8px">${SN[l.status]||'Novo'}</span></div></div>`).join('');
+  c.innerHTML=active.map(l=>`<div class="pli" id="pli-${l.id}" onclick="selLd('${l.id}')"><div class="pli-n">${esc(l.p2?.nome||'—')}</div><div class="pli-b">${esc(l.p2?.negocio||'—')} <span class="badge ${SL[l.status]||'bn'}" style="font-size:8px">${SN[l.status]||'Novo'}</span></div></div>`).join('');
 }
 function selLd(id){
   selLead=leads.find(l=>l.id===id);
@@ -530,8 +543,8 @@ Já tentou: ${p2?.tentou||'—'}`;
 function renderClientCard(txt,p2,p1){
   const inv=p1?.investimento?.includes('1.000 a')?'R$797':'R$497';
   return`<div class="prop-preview">
-  <h2>📊 Diagnóstico Estratégico<br>${p2?.negocio||'Seu Negócio'}</h2>
-  <div style="white-space:pre-wrap;font-size:13px;color:rgba(255,255,255,.75);line-height:1.75">${txt}</div>
+  <h2>📊 Diagnóstico Estratégico<br>${esc(p2?.negocio||'Seu Negócio')}</h2>
+  <div style="white-space:pre-wrap;font-size:13px;color:rgba(255,255,255,.75);line-height:1.75">${esc(txt)}</div>
   <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid rgba(97,124,60,.2)">
     <a class="prop-cta" href="https://wa.me/5584920019208?text=${encodeURIComponent('Olá Alisson! Recebi a proposta de diagnóstico e quero agendar a conversa.')}" target="_blank">💬 Agendar conversa gratuita</a>
     <div style="font-size:10px;color:rgba(255,255,255,.25);margin-top:.6rem">AL. Marketing Digital · (84) 92001-9208 · emailalissson@gmail.com</div>
@@ -566,7 +579,7 @@ async function genEbook(tipo){
 function updateStratLeads(){
   const sel=el('es-ld');if(!sel)return;
   sel.innerHTML='<option value="">Preencher manualmente</option>'+
-    leads.filter(l=>l.status!=='arquivado').map(l=>`<option value="${l.id}">${l.p2?.nome||'—'} — ${l.p2?.negocio||'—'}</option>`).join('');
+    leads.filter(l=>l.status!=='arquivado').map(l=>`<option value="${l.id}">${esc(l.p2?.nome||'—')} — ${esc(l.p2?.negocio||'—')}</option>`).join('');
 }
 function loadFromLead(){
   const id=V('es-ld');if(!id)return;
@@ -586,15 +599,13 @@ async function genStrat(){
 
 /* ─── AI CALL ─── */
 async function ai(msg,sys,tokens){
-  const r=await fetch('/.netlify/functions/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:tokens,system:sys,messages:[{role:'user',content:msg}]})});
-  const d=await r.json();
-  if(d.error)throw new Error(d.error);
-  return d.content?.[0]?.text||'Sem resposta.';
+  return (await api('/api/chat',{method:'POST',body:JSON.stringify({max_tokens:tokens,system:sys,messages:[{role:'user',content:msg}]})})).text;
 }
 
 /* ─── UTILS ─── */
 function V(id){return(document.getElementById(id)||{}).value||'';}
+// Dados de lead vêm do público: sempre passar por esc() antes de ir para innerHTML.
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');}
 function el(id){return document.getElementById(id);}
 function show(id){el(id).style.display='block';}function hide(id){el(id).style.display='none';}
 function cpy(id){navigator.clipboard.writeText(el(id).textContent);ntf('Copiado! ✓');}

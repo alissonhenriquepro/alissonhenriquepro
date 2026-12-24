@@ -7,9 +7,12 @@ deploy/
 ├── index.html                    ← Site principal (renomear se necessário)
 ├── admin.html                    ← Painel admin
 ├── netlify.toml                  ← Config do Netlify (obrigatório)
+├── package.json                  ← Dependência do armazenamento de leads
 └── netlify/
-    └── functions/
-        └── chat.js               ← Proxy da IA (RESOLVE erro de conexão)
+    ├── functions/
+    │   ├── chat.mjs              ← Proxy da IA
+    │   └── leads.mjs             ← Login do admin e leads
+    └── lib/                      ← Autenticação e instruções da ALA
 ```
 
 ---
@@ -37,9 +40,9 @@ deploy/
 
 ---
 
-## Passo 3 — Configurar a chave da IA (OBRIGATÓRIO)
+## Passo 3 — Configurar a chave da IA e a senha do admin (OBRIGATÓRIO)
 
-**Sem isso, a IA não funciona.**
+**Sem isso, a IA e o painel não funcionam.**
 
 1. Acesse https://console.anthropic.com
 2. Crie uma conta e vá em "API Keys"
@@ -48,6 +51,10 @@ deploy/
 5. Clique em "Add variable":
    - Key: `ANTHROPIC_API_KEY`
    - Value: `sk-ant-...` (sua chave)
+
+   Repita para:
+   - `ADMIN_PASSWORD`: senha nova, com 12 caracteres ou mais
+   - `ADMIN_USER`: opcional (padrão: `alisson`)
 6. Clique em "Save"
 7. Vá em "Deploys" → "Trigger deploy" para aplicar
 
@@ -65,15 +72,7 @@ deploy/
 
 URL: `https://seusite.netlify.app/admin`
 
-```
-Usuário: alisson
-Senha:   alissonpro2025
-
-Usuário alternativo: admin
-Senha:   admin@al2025
-```
-
-**⚠️ Importante:** Mude as senhas editando o admin.html após o deploy.
+Usuário e senha vêm das variáveis `ADMIN_USER` e `ADMIN_PASSWORD` (Passo 3). A senha nunca fica no código.
 
 ---
 
@@ -96,10 +95,10 @@ Senha:   admin@al2025
 1. Visitante acessa o site
 2. Passa pela triagem da ALA (IA)
 3. Preenche o formulário de 30 perguntas
-4. Ao final, os dados são salvos no localStorage do navegador
-5. Admin (no mesmo navegador) vê os leads automaticamente
+4. Ao final, os dados são gravados no servidor (Netlify Blobs)
+5. O painel mostra os leads em qualquer dispositivo, após o login
 
-**Para leads de outros dispositivos:** os dados chegam via WhatsApp (a mensagem pré-preenchida traz tudo). Futuramente podemos integrar com Supabase para salvar na nuvem.
+A mensagem pré-preenchida do WhatsApp continua funcionando em paralelo.
 
 ---
 

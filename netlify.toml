@@ -2,15 +2,9 @@
   publish = "."
   functions = "netlify/functions"
 
-[[redirects]]
-  from = "/api/chat"
-  to = "/.netlify/functions/chat"
-  status = 200
+[build.environment]
+  NODE_VERSION = "22"
 
-[[redirects]]
-  from = "/api/ai"
-  to = "/.netlify/functions/ai"
-  status = 200
-
+# As rotas /api/* são definidas no `config.path` de cada função.
 [functions]
   node_bundler = "esbuild"
