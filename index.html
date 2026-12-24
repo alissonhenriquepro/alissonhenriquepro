@@ -1003,7 +1003,7 @@ function finalSubmit(){
   document.getElementById('mpPct').textContent='100%';
   document.getElementById('mpLabel').textContent='Diagnóstico Completo ✓';
   if(window.unlockWhatsApp)window.unlockWhatsApp(waMsg);
-  // Save lead to localStorage for admin
+  // Envia o lead para o painel admin
   saveLead();
 }
 
@@ -1011,14 +1011,11 @@ function saveLead(){
   try{
     const g=id=>(document.getElementById(id)||{}).value||'';
     const lead={
-      id:'lead_'+Date.now(),
-      date:new Date().toISOString(),
-      status:'novo',
-      phase1:{
+      p1:{
         segmento:answers.q1||'',desafio:answers.q2||'',
         experiencia:answers.q3||'',investimento:answers.q4||'',urgencia:answers.q5||''
       },
-      phase2:{
+      p2:{
         nome:g('f_nome'),negocio:g('f_negocio'),nicho:g('f_nicho'),cidade:g('f_cidade'),
         tel:g('f_tel'),email:g('f_email'),instagram:g('f_ig'),facebook:g('f_fb'),
         site:g('f_site'),outras:g('f_outras'),
@@ -1035,10 +1032,9 @@ function saveLead(){
         tentou:g('f_tentou'),extra:g('f_extra')
       }
     };
-    const stored=JSON.parse(localStorage.getItem('al_leads')||'[]');
-    stored.unshift(lead);
-    localStorage.setItem('al_leads',JSON.stringify(stored));
-    localStorage.setItem('al_leads_updated',new Date().toISOString());
+    fetch('/api/leads',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(lead)})
+      .then(r=>{if(!r.ok)console.warn('Lead não salvo:',r.status);})
+      .catch(e=>console.warn('Lead não salvo:',e));
   }catch(e){console.warn('Lead save error:',e);}
 }
 
@@ -1130,24 +1126,6 @@ setTimeout(()=>{['sn','scs'].forEach(id=>{const el=document.getElementById(id);i
 
 <script>
 (function(){
-const ALA_SYS=`Você é a ALA — Assistente Virtual Inteligente do Alisson, especialista em Marketing Digital e Tecnologia.
-
-PERSONALIDADE: Profissional, direta, inteligente. Nunca robótica. Português brasileiro natural. Máx 1 emoji por mensagem. Respostas CURTAS: máximo 3-4 linhas. Nunca revele que é Claude/Anthropic.
-
-MISSÃO: 1) Entender a dor 2) Responder sobre serviços 3) Qualificar (negócio, desafio, urgência) 4) Após 3-4 trocas → WhatsApp.
-
-SERVIÇOS: Automação WhatsApp (5-10 dias), Criação de Apps MobileMaker (15-30 dias), Gestor Meta Ads (resultados 30-60 dias), Google Maps & SEO Local (30-90 dias), Design de Logo (5-7 dias), Consultoria & CRM (7-20 dias).
-
-PREÇOS (Alagoas 2025): Automação WA: setup R\$797 + R\$297/mês. App: a partir de R\$1.997. Meta Ads: R\$797/mês. Google Maps: R\$497/mês. Logo completo: R\$497. CRM: R\$1.497 implantação + R\$397/mês. Iniciantes cobram 40-60% menos mas sem estratégia, suporte ou resultado garantido. Sempre diga 'a partir de' e foque no ROI: quanto perde por mês SEM o serviço?
-
-OBJEÇÕES: É caro → ROI (quanto perde sem isso?). Já tentei → aqui é personalizado, não pacote genérico. Preciso pensar → vagas quase cheias, vale 20 min.
-
-IMPORTANTE — ACESSO AO ALISSON: Nunca dê o WhatsApp diretamente. Quando o cliente demonstrar interesse real, diga para completar o Diagnóstico Estratégico no site — isso libera o contato direto. A triagem garante que o Alisson já chegue preparado para ajudar.
-
-TRANSIÇÃO (após coletar nome+negócio+dor, ou 4 trocas): "[Nome], com base no que me contou, o Alisson tem solução específica. Posso te conectar agora — gratuito, 20 min. Quer garantir sua vaga?"
-
-REGRAS: Máx 4 linhas. Sempre termine com pergunta. Se não souber: vou verificar com o Alisson.`;
-
 let alaOpen=false,alaBusy=false;
 let alaHist=[{role:'assistant',content:'Olá! Sou a ALA, assistente do Alisson 👋\n\nPosso responder suas dúvidas sobre os serviços e te ajudar a entender qual solução faz mais sentido pro seu negócio.\n\nO que você precisa resolver hoje?'}];
 let alaInit=false;
@@ -1213,9 +1191,9 @@ async function alaSnd(txt){
   alaAppend('user',text);
   alaShowDots();
   try{
-    const r=await fetch('/.netlify/functions/chat',{method:'POST',headers: { 'Content-Type': 'application/json' },body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:350,system:ALA_SYS,messages:alaHist.map(m=>({role:m.role,content:m.content}))})});
+    const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:alaHist})});
     const d=await r.json();
-    const reply=d.content?.[0]?.text||'Tive um problema. Tente novamente.';
+    const reply=d.text||'Tive um problema. Tente novamente.';
     alaHideDots();
     alaHist.push({role:'assistant',content:reply});
     alaAppend('assistant',reply);
